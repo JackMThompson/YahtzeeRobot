@@ -15,25 +15,43 @@ class YahtzeeEnv(gym.Env):
 
     def __init__(self):
 
-        # Create internal stores for categories, roll number, and dice
+        # Create internal stores for categories, roll number, and dice (+ dice metrics)
         self.categories = np.ones(13, dtype=np.int32) * -1
         self.roll_count = 1
         self.dice = np.ones(5, dtype=np.int32)
+        self.dice_copy = 6
+        self.dice_sum = 0
+        self.till_bonus = 0
         self.np_random, _ = gym.utils.seeding.np_random(None)  # Always initialize random seed
 
-        #Create observation space. Format [13 categories, roll number, 5 dice values]
+        #Create observation space. 
+        #Format [13 categories, roll number, 5 dice values, number of values, dice sum, score remaining till bonus]
         self.observation_space = gym.spaces.Dict({
             "Categories": gym.spaces.Box(low=-1, high=100, shape=(13,), dtype=np.int32),
             "Roll_Count": gym.spaces.Discrete(4),
-            "Dice": gym.spaces.Box(low=1, high=6, shape=(5,), dtype=np.int32)
+            "Dice": gym.spaces.Box(low=1, high=6, shape=(5,), dtype=np.int32),
+            "Dice_copies":gym.spaces.Discrete(5),
+            "Dice_sum": gym.spaces.Discrete(30),
+            "Till_bonus": gym.spaces.Discrete(64)
         })
 
         #Create action space. Format [5 dice to rereoll flag (will immediately override category selection), which category index will be selected and filed]
         self.action_space = gym.spaces.MultiDiscrete([2, 2, 2, 2, 2, 13])
     
     def _get_obs(self):
+        #calculate additional observation pieces
+        self.dice_copy = len(set(self.dice))    #calculate number of different dice values
+        self.dice_sum = sum(self.dice)          #calculate total sum of all 5 dice
+        self.till_bonus = 63 - np.sum(self.categories[:6][self.categories[:6] >= 0])
+
+
         #return current observations of categories and dice
-        return{"Categories":self.categories,"Roll_Count":self.roll_count,"Dice":np.sort(self.dice)}
+        return{"Categories":self.categories,
+               "Roll_Count":self.roll_count,
+               "Dice":np.sort(self.dice),
+               "Dice_copies":self.dice_copy,
+               "Dice_sum":self.dice_sum,
+               "Till_bonus":self.till_bonus}
     
     def _get_info(self):
         # Calculate the sum of all filled categories
@@ -67,9 +85,9 @@ class YahtzeeEnv(gym.Env):
                     #indicate that scoring will not occur since dice have been rolled
                     scoring = False
 
-        # #---OVERRIDE REROLLS - FOR TESTING
-        # scoring = True
-        # #--------------
+        #---OVERRIDE REROLLS - FOR TO PROVE INITIAL LEARNING
+        scoring = True
+        #--------------
 
         return(scoring)
     

@@ -32,14 +32,20 @@ class Actor(keras.Model):
     self.d2 = tf.keras.layers.Dense(256,activation='relu')
     self.bn2 = tf.keras.layers.BatchNormalization()
     self.d3 = tf.keras.layers.Dense(128,activation='relu') 
+
+    #dropout layer to prevent overfitting
+    self.dropout = tf.keras.layers.Dropout(0.2)
+
     self.a = tf.keras.layers.Dense(18,activation=None)
 
     
-  def call(self, input_data):
+  def call(self, input_data, training=False):
     x = self.d1(input_data)
-    x = self.bn1(x)
+    # x = self.bn1(x)
+    x = self.dropout(x, training=training)
     x = self.d2(x)
-    x = self.bn2(x)
+    # x = self.bn2(x)
+    x = self.dropout(x, training=training)
     x = self.d3(x)
     a = self.a(x)
     return a
@@ -73,10 +79,11 @@ class Agent():
         #forward pass through the actor network
         act_output = self.actor(np.array([state]))
         act_array = act_output.numpy()[0] #convert tensor in 1d array
-        #dice reroll flags
+        #dice reroll flags - FIRST 5 LOGITS
         dice_probs = tf.sigmoid(act_array[:5]).numpy()
         dice_actions = np.random.binomial(1, dice_probs)
-        #category selection: uses action masking to aid the network into making good decisions
+        #category selection - REMAINING 13 LOGITS
+        #uses action masking to aid the network into making rule-abiding decisions
         cat_logits = act_array[5:]
         mask = (state[:13] == -1)                      #create mask of all filled (and thus invalid) category options
         cat_logits = tf.where(mask, cat_logits, tf.float32.min)    #apply mask to logits (add -inf to all invalid options)
